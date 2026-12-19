@@ -45,12 +45,14 @@ class FaceGalleryActivity : SimpleActivity() {
         stopButton = findViewById(R.id.stopButton)
         facesListView = findViewById(R.id.facesListView)
 
+        // বোতামের লেখা বদলে দেওয়া হলো যাতে বোঝা যায় সব ছবি স্ক্যান হবে
+        scanButton.text = "সব ছবি স্ক্যান করুন"
+
         searchButton.setOnClickListener {
             val query = searchEditText.text.toString().trim()
             loadFaces(query)
         }
 
-        // তালিকায় একবার চাপ দিলে ওই মানুষের সব ছবি গ্রিডে খুলবে
         facesListView.setOnItemClickListener { _, _, position, _ ->
             val group = displayedGroups.getOrNull(position) ?: return@setOnItemClickListener
             val first = group.first()
@@ -63,7 +65,6 @@ class FaceGalleryActivity : SimpleActivity() {
             startActivity(intent)
         }
 
-        // আঙুল চেপে ধরে রাখলে নতুন নাম লেখার বাক্স আসবে
         facesListView.setOnItemLongClickListener { _, _, position, _ ->
             val group = displayedGroups.getOrNull(position) ?: return@setOnItemLongClickListener false
             showRenameDialog(group)
@@ -76,7 +77,7 @@ class FaceGalleryActivity : SimpleActivity() {
                 stopButton.visibility = View.VISIBLE
                 Toast.makeText(
                     this@FaceGalleryActivity,
-                    "স্ক্যান শুরু (প্রথমে ৫০টি ছবি)",
+                    "সব ছবি স্ক্যান শুরু হচ্ছে...",
                     Toast.LENGTH_SHORT
                 ).show()
                 scanPhoneImages()
@@ -181,9 +182,12 @@ class FaceGalleryActivity : SimpleActivity() {
 
             cursor?.use {
                 val columnIndex = it.getColumnIndexOrThrow(MediaStore.Images.Media.DATA)
-                while (it.moveToNext() && count < 50 && isScanning) {
+                while (it.moveToNext() && isScanning) {
                     val path = it.getString(columnIndex)
+
+                    // আগে স্ক্যান করা ছবি বাদ দেওয়া হচ্ছে
                     if (runBlocking { searchHelper.isImageScanned(path) }) continue
+
                     val options = BitmapFactory.Options().apply {
                         inSampleSize = 4
                     }
@@ -211,6 +215,13 @@ class FaceGalleryActivity : SimpleActivity() {
                         }
                         count++
                         if (count % batchSize == 0) {
+                            Handler(Looper.getMainLooper()).post {
+                                Toast.makeText(
+                                    this@FaceGalleryActivity,
+                                    "স্ক্যান চলছে... $count টি নতুন ছবি দেখা হয়েছে",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
                             Thread.sleep(500)
                         }
                     }
@@ -220,12 +231,14 @@ class FaceGalleryActivity : SimpleActivity() {
                 if (isScanning) {
                     Toast.makeText(
                         this@FaceGalleryActivity,
-                        "স্ক্যান শেষ! $count টি ছবি দেখা হয়েছে",
+                        "স্ক্যান শেষ! মোট $count টি নতুন ছবি দেখা হয়েছে",
                         Toast.LENGTH_LONG
                     ).show()
                 }
                 isScanning = false
                 stopButton.visibility = View.GONE
+                // স্ক্যান শেষ হলে নিজে থেকেই তালিকা লোড হবে
+                loadFaces(searchEditText.text.toString().trim())
             }
         }.start()
     }
