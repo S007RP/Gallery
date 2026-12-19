@@ -1,11 +1,11 @@
 package org.fossify.gallery.activities
 
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
@@ -19,6 +19,7 @@ import org.fossify.gallery.helpers.FaceSearchHelper
 class FaceGalleryActivity : SimpleActivity() {
     private lateinit var searchHelper: FaceSearchHelper
     private lateinit var detectorHelper: FaceDetectorHelper
+    private lateinit var stopButton: Button
     private var isScanning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -32,7 +33,7 @@ class FaceGalleryActivity : SimpleActivity() {
         val searchEditText = findViewById<EditText>(R.id.searchEditText)
         val searchButton = findViewById<Button>(R.id.searchButton)
         val scanButton = findViewById<Button>(R.id.scanButton)
-        val stopButton = findViewById<Button>(R.id.stopButton)
+        stopButton = findViewById(R.id.stopButton)
         val facesListView = findViewById<ListView>(R.id.facesListView)
 
         searchButton.setOnClickListener {
@@ -41,7 +42,11 @@ class FaceGalleryActivity : SimpleActivity() {
                 val results = runBlocking { searchHelper.searchByName(query) }
                 val names = results.map { "${it.personName} - ${it.imagePath}" }
                 Handler(Looper.getMainLooper()).post {
-                    facesListView.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, names)
+                    facesListView.adapter = ArrayAdapter(
+                        this@FaceGalleryActivity,
+                        android.R.layout.simple_list_item_1,
+                        names
+                    )
                 }
             }.start()
         }
@@ -49,16 +54,24 @@ class FaceGalleryActivity : SimpleActivity() {
         scanButton.setOnClickListener {
             if (!isScanning) {
                 isScanning = true
-                stopButton.visibility = android.view.View.VISIBLE
-                Toast.makeText(this, "স্ক্যান শুরু (প্রথমে ৫০টি ছবি)", Toast.LENGTH_SHORT).show()
+                stopButton.visibility = View.VISIBLE
+                Toast.makeText(
+                    this@FaceGalleryActivity,
+                    "স্ক্যান শুরু (প্রথমে ৫০টি ছবি)",
+                    Toast.LENGTH_SHORT
+                ).show()
                 scanPhoneImages()
             }
         }
 
         stopButton.setOnClickListener {
             isScanning = false
-            stopButton.visibility = android.view.View.GONE
-            Toast.makeText(this, "স্ক্যান থামানো হলো", Toast.LENGTH_SHORT).show()
+            stopButton.visibility = View.GONE
+            Toast.makeText(
+                this@FaceGalleryActivity,
+                "স্ক্যান থামানো হলো",
+                Toast.LENGTH_SHORT
+            ).show()
         }
     }
 
@@ -88,7 +101,11 @@ class FaceGalleryActivity : SimpleActivity() {
                             if (faces.isNotEmpty()) {
                                 Thread {
                                     runBlocking {
-                                        searchHelper.saveFace(path, "অজানা মানুষ", "${faces.size} টি মুখ")
+                                        searchHelper.saveFace(
+                                            path,
+                                            "অজানা মানুষ",
+                                            "${faces.size} টি মুখ"
+                                        )
                                     }
                                 }.start()
                             }
@@ -102,10 +119,14 @@ class FaceGalleryActivity : SimpleActivity() {
             }
             Handler(Looper.getMainLooper()).post {
                 if (isScanning) {
-                    Toast.makeText(this, "স্ক্যান শেষ! $count টি ছবি দেখা হয়েছে", Toast.LENGTH_LONG).show()
+                    Toast.makeText(
+                        this@FaceGalleryActivity,
+                        "স্ক্যান শেষ! $count টি ছবি দেখা হয়েছে",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
                 isScanning = false
-                stopButton.visibility = android.view.View.GONE
+                stopButton.visibility = View.GONE
             }
         }.start()
     }
