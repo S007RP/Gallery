@@ -83,4 +83,8 @@
         android:icon="@drawable/ic_google_play_vector"
         android:title="@string/more_fossify_apps"
         app:showAsAction="ifRoom" />
+    <item
+    android:id="@+id/face_gallery"
+    android:title="মুখ গ্যালারি"
+    app:showAsAction="never" />
 </menu>
