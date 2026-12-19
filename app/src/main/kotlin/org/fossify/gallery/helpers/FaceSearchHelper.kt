@@ -65,7 +65,9 @@ class FaceSearchHelper(context: Context) {
         val newId = dao.insertFace(newFace)
         return newFace.copy(id = newId)
     }
-
+suspend fun isImageScanned(path: String): Boolean {
+    return dao.countByPath(path) > 0
+}
     suspend fun searchByName(name: String): List<SavedFace> {
         return dao.searchByName(name)
     }
