@@ -10,7 +10,9 @@ import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.ListView
+import android.widget.TextView
 import android.widget.Toast
 import kotlinx.coroutines.runBlocking
 import org.fossify.gallery.R
@@ -27,7 +29,7 @@ class FaceGalleryActivity : SimpleActivity() {
     private lateinit var searchEditText: EditText
     private lateinit var facesListView: ListView
     private var isScanning = false
-    private var displayedFaces: List<SavedFace> = emptyList()
+    private var displayedGroups: List<List<SavedFace>> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,10 +51,9 @@ class FaceGalleryActivity : SimpleActivity() {
             loadFaces(query)
         }
 
-        // তালিকার যেকোনো নামের ওপর চাপ দিলে নতুন নাম লেখার বাক্স আসবে
         facesListView.setOnItemClickListener { _, _, position, _ ->
-            val face = displayedFaces.getOrNull(position) ?: return@setOnItemClickListener
-            showRenameDialog(face)
+            val group = displayedGroups.getOrNull(position) ?: return@setOnItemClickListener
+            showPersonGroupDialog(group)
         }
 
         scanButton.setOnClickListener {
@@ -82,40 +83,67 @@ class FaceGalleryActivity : SimpleActivity() {
     private fun loadFaces(query: String) {
         Thread {
             val results = runBlocking { searchHelper.searchByName(query) }
-            displayedFaces = results
-            val names = results.map { face ->
-                val groupId = if (face.personId > 0) face.personId else face.id
-                "গ্রুপ: $groupId | নাম: ${face.personName} | মুখ: ${face.faceInfo}"
+            val groups = results
+                .groupBy { if (it.personId > 0) it.personId else it.id.toInt() }
+                .values
+                .toList()
+            displayedGroups = groups
+            val labels = groups.map { group ->
+                val first = group.first()
+                val name = first.personName.ifBlank { "অজানা মানুষ" }
+                val pid = if (first.personId > 0) first.personId else first.id.toInt()
+                "মানুষ #$pid | নাম: $name | ${group.size} টি ছবি"
             }
             Handler(Looper.getMainLooper()).post {
                 facesListView.adapter = ArrayAdapter(
                     this@FaceGalleryActivity,
                     android.R.layout.simple_list_item_1,
-                    names
+                    labels
                 )
-                if (names.isEmpty()) {
-                    Toast.makeText(this@FaceGalleryActivity, "কোনো মুখ পাওয়া যায়নি", Toast.LENGTH_SHORT).show()
+                if (labels.isEmpty()) {
+                    Toast.makeText(
+                        this@FaceGalleryActivity,
+                        "কোনো মুখ পাওয়া যায়নি",
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             }
         }.start()
     }
 
-    private fun showRenameDialog(face: SavedFace) {
-        val input = EditText(this)
-        input.hint = "নতুন নাম লিখুন"
-        if (face.personName != "অজানা মানুষ") {
-            input.setText(face.personName)
+    private fun showPersonGroupDialog(group: List<SavedFace>) {
+        val first = group.first()
+        val pid = if (first.personId > 0) first.personId else first.id.toInt()
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 24, 48, 24)
         }
 
+        val nameInput = EditText(this).apply {
+            hint = "নতুন নাম লিখুন"
+            if (first.personName != "অজানা মানুষ" && first.personName.isNotBlank()) {
+                setText(first.personName)
+            }
+        }
+
+        val photosText = TextView(this).apply {
+            text = "এই মানুষের ${group.size} টি ছবি:\n\n" +
+                group.joinToString("\n") { it.imagePath }
+            setPadding(0, 24, 0, 0)
+        }
+
+        container.addView(nameInput)
+        container.addView(photosText)
+
         AlertDialog.Builder(this)
-            .setTitle("মানুষের নাম দিন")
-            .setView(input)
+            .setTitle("মানুষ #$pid")
+            .setView(container)
             .setPositiveButton("সেভ করুন") { _, _ ->
-                val newName = input.text.toString().trim()
+                val newName = nameInput.text.toString().trim()
                 if (newName.isNotEmpty()) {
                     Thread {
                         runBlocking {
-                            val pid = if (face.personId > 0) face.personId else face.id.toInt()
                             searchHelper.renamePerson(pid, newName)
                         }
                         Handler(Looper.getMainLooper()).post {
@@ -165,7 +193,10 @@ class FaceGalleryActivity : SimpleActivity() {
                                 Thread {
                                     runBlocking {
                                         for (face in faces) {
-                                            val embedding = embeddingHelper.getEmbeddingFromFace(bitmap, face.boundingBox)
+                                            val embedding = embeddingHelper.getEmbeddingFromFace(
+                                                bitmap,
+                                                face.boundingBox
+                                            )
                                             searchHelper.saveFace(
                                                 imagePath = path,
                                                 personName = "অজানা মানুষ",
