@@ -1,5 +1,6 @@
 package org.fossify.gallery.activities
 
+import android.app.AlertDialog
 import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.os.Handler
@@ -13,6 +14,7 @@ import android.widget.ListView
 import android.widget.Toast
 import kotlinx.coroutines.runBlocking
 import org.fossify.gallery.R
+import org.fossify.gallery.databases.SavedFace
 import org.fossify.gallery.helpers.FaceDetectorHelper
 import org.fossify.gallery.helpers.FaceEmbeddingHelper
 import org.fossify.gallery.helpers.FaceSearchHelper
@@ -22,7 +24,10 @@ class FaceGalleryActivity : SimpleActivity() {
     private lateinit var detectorHelper: FaceDetectorHelper
     private lateinit var embeddingHelper: FaceEmbeddingHelper
     private lateinit var stopButton: Button
+    private lateinit var searchEditText: EditText
+    private lateinit var facesListView: ListView
     private var isScanning = false
+    private var displayedFaces: List<SavedFace> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,25 +38,21 @@ class FaceGalleryActivity : SimpleActivity() {
         detectorHelper = FaceDetectorHelper()
         embeddingHelper = FaceEmbeddingHelper(this)
 
-        val searchEditText = findViewById<EditText>(R.id.searchEditText)
+        searchEditText = findViewById(R.id.searchEditText)
         val searchButton = findViewById<Button>(R.id.searchButton)
         val scanButton = findViewById<Button>(R.id.scanButton)
         stopButton = findViewById(R.id.stopButton)
-        val facesListView = findViewById<ListView>(R.id.facesListView)
+        facesListView = findViewById(R.id.facesListView)
 
         searchButton.setOnClickListener {
             val query = searchEditText.text.toString().trim()
-            Thread {
-                val results = runBlocking { searchHelper.searchByName(query) }
-                val names = results.map { "${it.personName} - ${it.imagePath}" }
-                Handler(Looper.getMainLooper()).post {
-                    facesListView.adapter = ArrayAdapter(
-                        this@FaceGalleryActivity,
-                        android.R.layout.simple_list_item_1,
-                        names
-                    )
-                }
-            }.start()
+            loadFaces(query)
+        }
+
+        // তালিকার যেকোনো নামের ওপর চাপ দিলে নতুন নাম লেখার বাক্স আসবে
+        facesListView.setOnItemClickListener { _, _, position, _ ->
+            val face = displayedFaces.getOrNull(position) ?: return@setOnItemClickListener
+            showRenameDialog(face)
         }
 
         scanButton.setOnClickListener {
@@ -76,6 +77,60 @@ class FaceGalleryActivity : SimpleActivity() {
                 Toast.LENGTH_SHORT
             ).show()
         }
+    }
+
+    private fun loadFaces(query: String) {
+        Thread {
+            val results = runBlocking { searchHelper.searchByName(query) }
+            displayedFaces = results
+            val names = results.map { face ->
+                val groupId = if (face.personId > 0) face.personId else face.id
+                "গ্রুপ: $groupId | নাম: ${face.personName} | মুখ: ${face.faceInfo}"
+            }
+            Handler(Looper.getMainLooper()).post {
+                facesListView.adapter = ArrayAdapter(
+                    this@FaceGalleryActivity,
+                    android.R.layout.simple_list_item_1,
+                    names
+                )
+                if (names.isEmpty()) {
+                    Toast.makeText(this@FaceGalleryActivity, "কোনো মুখ পাওয়া যায়নি", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }.start()
+    }
+
+    private fun showRenameDialog(face: SavedFace) {
+        val input = EditText(this)
+        input.hint = "নতুন নাম লিখুন"
+        if (face.personName != "অজানা মানুষ") {
+            input.setText(face.personName)
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("মানুষের নাম দিন")
+            .setView(input)
+            .setPositiveButton("সেভ করুন") { _, _ ->
+                val newName = input.text.toString().trim()
+                if (newName.isNotEmpty()) {
+                    Thread {
+                        runBlocking {
+                            val pid = if (face.personId > 0) face.personId else face.id.toInt()
+                            searchHelper.renamePerson(pid, newName)
+                        }
+                        Handler(Looper.getMainLooper()).post {
+                            Toast.makeText(
+                                this@FaceGalleryActivity,
+                                "নাম সেভ হয়েছে: $newName",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            loadFaces(searchEditText.text.toString().trim())
+                        }
+                    }.start()
+                }
+            }
+            .setNegativeButton("বাতিল", null)
+            .show()
     }
 
     override fun onDestroy() {
