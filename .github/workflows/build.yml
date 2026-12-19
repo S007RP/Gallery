@@ -15,6 +15,12 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      - name: Download face model
+        run: |
+          mkdir -p app/src/main/assets
+          curl -fL "https://github.com/shubham0204/FaceRecognition_With_FaceNet_Android/raw/master/app/src/main/assets/mobile_face_net.tflite" -o app/src/main/assets/mobile_face_net.tflite \
+          || curl -fL "https://github.com/MCarlomagno/FaceRecognitionAuth/raw/master/android/app/src/main/assets/mobilefacenet.tflite" -o app/src/main/assets/mobile_face_net.tflite
+          ls -lh app/src/main/assets/mobile_face_net.tflite
       - run: chmod +x gradlew
       - run: ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
