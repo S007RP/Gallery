@@ -41,6 +41,9 @@ interface SavedFaceDao {
 
     @Query("SELECT COALESCE(MAX(personId), 0) FROM faces_table")
     suspend fun getMaxPersonId(): Int
+
+    @Query("SELECT COUNT(*) FROM faces_table WHERE imagePath = :path")
+    suspend fun countByPath(path: String): Int
 }
 
 @Database(entities = [SavedFace::class], version = 2, exportSchema = false)
