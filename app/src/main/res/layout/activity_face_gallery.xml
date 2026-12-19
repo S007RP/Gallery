@@ -9,7 +9,8 @@
         android:id="@+id/searchEditText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:hint="নাম লিখে খুঁজুন" />
+        android:hint="নাম লিখে খুঁজুন"
+        android:inputType="text" />
 
     <Button
         android:id="@+id/searchButton"
