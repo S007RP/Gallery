@@ -21,7 +21,14 @@
         android:id="@+id/scanButton"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="ফোনের ছবি স্ক্যান করুন" />
+        android:text="ছবি স্ক্যান করুন (প্রথমে ৫০টি)" />
+
+    <Button
+        android:id="@+id/stopButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="স্ক্যান থামান"
+        android:visibility="gone" />
 
     <ListView
         android:id="@+id/facesListView"
