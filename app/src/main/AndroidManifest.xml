@@ -602,5 +602,8 @@
         <activity
     android:name=".activities.FaceGalleryActivity"
     android:exported="false" />
+        <activity
+    android:name=".activities.PersonPhotosActivity"
+    android:exported="false" />
     </application>
 </manifest>
