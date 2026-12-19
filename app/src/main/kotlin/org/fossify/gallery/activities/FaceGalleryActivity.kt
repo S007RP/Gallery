@@ -1,6 +1,7 @@
 package org.fossify.gallery.activities
 
 import android.app.AlertDialog
+import android.content.Intent
 import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.os.Handler
@@ -10,9 +11,7 @@ import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
-import android.widget.LinearLayout
 import android.widget.ListView
-import android.widget.TextView
 import android.widget.Toast
 import kotlinx.coroutines.runBlocking
 import org.fossify.gallery.R
@@ -51,9 +50,24 @@ class FaceGalleryActivity : SimpleActivity() {
             loadFaces(query)
         }
 
+        // তালিকায় একবার চাপ দিলে ওই মানুষের সব ছবি গ্রিডে খুলবে
         facesListView.setOnItemClickListener { _, _, position, _ ->
             val group = displayedGroups.getOrNull(position) ?: return@setOnItemClickListener
-            showPersonGroupDialog(group)
+            val first = group.first()
+            val pid = if (first.personId > 0) first.personId else first.id.toInt()
+            val name = first.personName.ifBlank { "মানুষ #$pid" }
+            val intent = Intent(this, PersonPhotosActivity::class.java).apply {
+                putExtra("person_id", pid)
+                putExtra("person_name", name)
+            }
+            startActivity(intent)
+        }
+
+        // আঙুল চেপে ধরে রাখলে নতুন নাম লেখার বাক্স আসবে
+        facesListView.setOnItemLongClickListener { _, _, position, _ ->
+            val group = displayedGroups.getOrNull(position) ?: return@setOnItemLongClickListener false
+            showRenameDialog(group)
+            true
         }
 
         scanButton.setOnClickListener {
@@ -111,36 +125,22 @@ class FaceGalleryActivity : SimpleActivity() {
         }.start()
     }
 
-    private fun showPersonGroupDialog(group: List<SavedFace>) {
+    private fun showRenameDialog(group: List<SavedFace>) {
         val first = group.first()
         val pid = if (first.personId > 0) first.personId else first.id.toInt()
 
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(48, 24, 48, 24)
-        }
-
-        val nameInput = EditText(this).apply {
+        val input = EditText(this).apply {
             hint = "নতুন নাম লিখুন"
             if (first.personName != "অজানা মানুষ" && first.personName.isNotBlank()) {
                 setText(first.personName)
             }
         }
 
-        val photosText = TextView(this).apply {
-            text = "এই মানুষের ${group.size} টি ছবি:\n\n" +
-                group.joinToString("\n") { it.imagePath }
-            setPadding(0, 24, 0, 0)
-        }
-
-        container.addView(nameInput)
-        container.addView(photosText)
-
         AlertDialog.Builder(this)
-            .setTitle("মানুষ #$pid")
-            .setView(container)
+            .setTitle("মানুষ #$pid -এর নাম দিন")
+            .setView(input)
             .setPositiveButton("সেভ করুন") { _, _ ->
-                val newName = nameInput.text.toString().trim()
+                val newName = input.text.toString().trim()
                 if (newName.isNotEmpty()) {
                     Thread {
                         runBlocking {
