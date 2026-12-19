@@ -1,5 +1,6 @@
 package org.fossify.gallery.activities
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.os.Handler
@@ -19,11 +20,12 @@ import org.fossify.gallery.helpers.FaceSearchHelper
 class FaceGalleryActivity : BaseSimpleActivity() {
     private lateinit var searchHelper: FaceSearchHelper
     private lateinit var detectorHelper: FaceDetectorHelper
+    private var isScanning = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_face_gallery)
-        supportActionBar?.title = "মুখ গ্যালারি"
+        title = "মুখ গ্যালারি"
 
         searchHelper = FaceSearchHelper(this)
         detectorHelper = FaceDetectorHelper()
@@ -31,6 +33,7 @@ class FaceGalleryActivity : BaseSimpleActivity() {
         val searchEditText = findViewById<EditText>(R.id.searchEditText)
         val searchButton = findViewById<Button>(R.id.searchButton)
         val scanButton = findViewById<Button>(R.id.scanButton)
+        val stopButton = findViewById<Button>(R.id.stopButton)
         val facesListView = findViewById<ListView>(R.id.facesListView)
 
         searchButton.setOnClickListener {
@@ -45,8 +48,18 @@ class FaceGalleryActivity : BaseSimpleActivity() {
         }
 
         scanButton.setOnClickListener {
-            Toast.makeText(this, "ছবি স্ক্যান শুরু হচ্ছে...", Toast.LENGTH_SHORT).show()
-            scanPhoneImages()
+            if (!isScanning) {
+                isScanning = true
+                stopButton.visibility = android.view.View.VISIBLE
+                Toast.makeText(this, "স্ক্যান শুরু (প্রথমে ৫০টি ছবি)", Toast.LENGTH_SHORT).show()
+                scanPhoneImages()
+            }
+        }
+
+        stopButton.setOnClickListener {
+            isScanning = false
+            stopButton.visibility = android.view.View.GONE
+            Toast.makeText(this, "স্ক্যান থামানো হলো", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -61,11 +74,16 @@ class FaceGalleryActivity : BaseSimpleActivity() {
                 null
             )
             var count = 0
+            val batchSize = 10
+
             cursor?.use {
                 val columnIndex = it.getColumnIndexOrThrow(MediaStore.Images.Media.DATA)
-                while (it.moveToNext() && count < 50) {
+                while (it.moveToNext() && count < 50 && isScanning) {
                     val path = it.getString(columnIndex)
-                    val bitmap = BitmapFactory.decodeFile(path)
+                    val options = BitmapFactory.Options().apply {
+                        inSampleSize = 4
+                    }
+                    val bitmap = BitmapFactory.decodeFile(path, options)
                     if (bitmap != null) {
                         detectorHelper.detectFaces(bitmap) { faces ->
                             if (faces.isNotEmpty()) {
@@ -77,11 +95,18 @@ class FaceGalleryActivity : BaseSimpleActivity() {
                             }
                         }
                         count++
+                        if (count % batchSize == 0) {
+                            Thread.sleep(500)
+                        }
                     }
                 }
             }
             Handler(Looper.getMainLooper()).post {
-                Toast.makeText(this, "স্ক্যান শেষ! $count টি ছবি দেখা হয়েছে", Toast.LENGTH_LONG).show()
+                if (isScanning) {
+                    Toast.makeText(this, "স্ক্যান শেষ! $count টি ছবি দেখা হয়েছে", Toast.LENGTH_LONG).show()
+                }
+                isScanning = false
+                stopButton.visibility = android.view.View.GONE
             }
         }.start()
     }
