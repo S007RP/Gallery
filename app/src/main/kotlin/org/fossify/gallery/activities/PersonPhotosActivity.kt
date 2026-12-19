@@ -1,5 +1,6 @@
 package org.fossify.gallery.activities
 
+import android.app.AlertDialog
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Bundle
@@ -11,6 +12,7 @@ import android.widget.BaseAdapter
 import android.widget.GridView
 import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
 import kotlinx.coroutines.runBlocking
 import org.fossify.gallery.R
 import org.fossify.gallery.databases.FaceDatabase
@@ -19,6 +21,7 @@ import org.fossify.gallery.databases.SavedFace
 class PersonPhotosActivity : SimpleActivity() {
 
     private val bitmapCache = HashMap<String, Bitmap?>()
+    private var displayedPhotos: List<SavedFace> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,6 +36,12 @@ class PersonPhotosActivity : SimpleActivity() {
 
         nameText.text = "$personName — ছবি লোড হচ্ছে..."
 
+        // গ্রিডের কোনো ছবিতে চাপ দিলে বড় করে দেখা যাবে
+        gridView.setOnItemClickListener { _, _, position, _ ->
+            val photo = displayedPhotos.getOrNull(position) ?: return@setOnItemClickListener
+            showFullPhoto(photo.imagePath)
+        }
+
         Thread {
             val dao = FaceDatabase.getInstance(this).savedFaceDao()
             val allFaces = runBlocking { dao.getAllFaces() }
@@ -45,11 +54,36 @@ class PersonPhotosActivity : SimpleActivity() {
                 if (filtered.isEmpty()) {
                     nameText.text = "$personName — কোনো ছবি পাওয়া যায়নি"
                 } else {
+                    displayedPhotos = filtered
                     nameText.text = "$personName — ${filtered.size} টি ছবি"
                     gridView.adapter = PhotoGridAdapter(filtered)
                 }
             }
         }.start()
+    }
+
+    private fun showFullPhoto(path: String) {
+        // বড় করে দেখার জন্য ছবি মাঝারি সাইজে (inSampleSize = 2) নেওয়া হচ্ছে যেন ফোন হ্যাং না করে
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = 2
+        }
+        val bitmap = BitmapFactory.decodeFile(path, options)
+        if (bitmap == null) {
+            Toast.makeText(this, "ছবি খোলা যায়নি", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val imageView = ImageView(this).apply {
+            setImageBitmap(bitmap)
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(16, 16, 16, 16)
+        }
+
+        AlertDialog.Builder(this)
+            .setView(imageView)
+            .setPositiveButton("বন্ধ করুন", null)
+            .show()
     }
 
     private inner class PhotoGridAdapter(private val photos: List<SavedFace>) : BaseAdapter() {
