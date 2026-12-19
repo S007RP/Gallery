@@ -12,12 +12,11 @@ import android.widget.EditText
 import android.widget.ListView
 import android.widget.Toast
 import kotlinx.coroutines.runBlocking
-import org.fossify.commons.activities.BaseSimpleActivity
 import org.fossify.gallery.R
 import org.fossify.gallery.helpers.FaceDetectorHelper
 import org.fossify.gallery.helpers.FaceSearchHelper
 
-class FaceGalleryActivity : BaseSimpleActivity() {
+class FaceGalleryActivity : SimpleActivity() {
     private lateinit var searchHelper: FaceSearchHelper
     private lateinit var detectorHelper: FaceDetectorHelper
     private var isScanning = false
