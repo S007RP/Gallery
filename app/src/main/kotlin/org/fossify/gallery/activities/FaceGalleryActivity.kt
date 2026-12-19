@@ -183,6 +183,7 @@ class FaceGalleryActivity : SimpleActivity() {
                 val columnIndex = it.getColumnIndexOrThrow(MediaStore.Images.Media.DATA)
                 while (it.moveToNext() && count < 50 && isScanning) {
                     val path = it.getString(columnIndex)
+                    if (runBlocking { searchHelper.isImageScanned(path) }) continue
                     val options = BitmapFactory.Options().apply {
                         inSampleSize = 4
                     }
