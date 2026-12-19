@@ -59,7 +59,7 @@ class PersonPhotosActivity : SimpleActivity() {
 
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
             val imageView = (convertView as? ImageView) ?: ImageView(this@PersonPhotosActivity).apply {
-                layoutParams = AbsListView.LayoutParams(300, 300)
+                layoutParams = ViewGroup.LayoutParams(300, 300)
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 setPadding(6, 6, 6, 6)
             }
@@ -69,7 +69,6 @@ class PersonPhotosActivity : SimpleActivity() {
             if (cached != null) {
                 imageView.setImageBitmap(cached)
             } else {
-                // ছবি ছোট করে নেওয়া হচ্ছে যাতে ফোন হ্যাং না করে
                 val options = BitmapFactory.Options().apply {
                     inSampleSize = 8
                 }
