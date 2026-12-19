@@ -17,7 +17,9 @@ data class SavedFace(
     val imagePath: String,
     val personName: String = "",
     val faceInfo: String = "",
-    val timeAdded: Long = System.currentTimeMillis()
+    val timeAdded: Long = System.currentTimeMillis(),
+    val embedding: String = "",
+    val personId: Int = 0
 )
 
 @Dao
@@ -33,9 +35,15 @@ interface SavedFaceDao {
 
     @Query("UPDATE faces_table SET personName = :newName WHERE id = :id")
     suspend fun updateName(id: Long, newName: String)
+
+    @Query("UPDATE faces_table SET personName = :newName WHERE personId = :personId")
+    suspend fun updateNameByPersonId(personId: Int, newName: String)
+
+    @Query("SELECT COALESCE(MAX(personId), 0) FROM faces_table")
+    suspend fun getMaxPersonId(): Int
 }
 
-@Database(entities = [SavedFace::class], version = 1, exportSchema = false)
+@Database(entities = [SavedFace::class], version = 2, exportSchema = false)
 abstract class FaceDatabase : RoomDatabase() {
     abstract fun savedFaceDao(): SavedFaceDao
 
@@ -49,7 +57,7 @@ abstract class FaceDatabase : RoomDatabase() {
                     context.applicationContext,
                     FaceDatabase::class.java,
                     "face_gallery_db"
-                ).build().also { instance = it }
+                ).fallbackToDestructiveMigration().build().also { instance = it }
             }
         }
     }
