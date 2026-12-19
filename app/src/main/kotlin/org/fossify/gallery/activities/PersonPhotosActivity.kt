@@ -59,7 +59,7 @@ class PersonPhotosActivity : SimpleActivity() {
 
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
             val imageView = (convertView as? ImageView) ?: ImageView(this@PersonPhotosActivity).apply {
-                layoutParams = GridView.LayoutParams(300, 300)
+                layoutParams = AbsListView.LayoutParams(300, 300)
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 setPadding(6, 6, 6, 6)
             }
