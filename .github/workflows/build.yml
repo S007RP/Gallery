@@ -18,8 +18,8 @@ jobs:
       - name: Download face model
         run: |
           mkdir -p app/src/main/assets
-          curl -fL "https://github.com/shubham0204/FaceRecognition_With_FaceNet_Android/raw/master/app/src/main/assets/mobile_face_net.tflite" -o app/src/main/assets/mobile_face_net.tflite \
-          || curl -fL "https://github.com/MCarlomagno/FaceRecognitionAuth/raw/master/android/app/src/main/assets/mobilefacenet.tflite" -o app/src/main/assets/mobile_face_net.tflite
+          curl -fL "https://raw.githubusercontent.com/msarifin29/frc/master/example/assets/mobile_face_net.tflite" -o app/src/main/assets/mobile_face_net.tflite \
+          || curl -fL "https://raw.githubusercontent.com/joonb14/Android-FaceRecognition/main/app/src/main/assets/ms1m_mobilenetv2_16_quant.tflite" -o app/src/main/assets/mobile_face_net.tflite
           ls -lh app/src/main/assets/mobile_face_net.tflite
       - run: chmod +x gradlew
       - run: ./gradlew assembleDebug
