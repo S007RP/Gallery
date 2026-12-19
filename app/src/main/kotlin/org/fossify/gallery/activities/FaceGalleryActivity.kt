@@ -14,11 +14,13 @@ import android.widget.Toast
 import kotlinx.coroutines.runBlocking
 import org.fossify.gallery.R
 import org.fossify.gallery.helpers.FaceDetectorHelper
+import org.fossify.gallery.helpers.FaceEmbeddingHelper
 import org.fossify.gallery.helpers.FaceSearchHelper
 
 class FaceGalleryActivity : SimpleActivity() {
     private lateinit var searchHelper: FaceSearchHelper
     private lateinit var detectorHelper: FaceDetectorHelper
+    private lateinit var embeddingHelper: FaceEmbeddingHelper
     private lateinit var stopButton: Button
     private var isScanning = false
 
@@ -29,6 +31,7 @@ class FaceGalleryActivity : SimpleActivity() {
 
         searchHelper = FaceSearchHelper(this)
         detectorHelper = FaceDetectorHelper()
+        embeddingHelper = FaceEmbeddingHelper(this)
 
         val searchEditText = findViewById<EditText>(R.id.searchEditText)
         val searchButton = findViewById<Button>(R.id.searchButton)
@@ -75,6 +78,11 @@ class FaceGalleryActivity : SimpleActivity() {
         }
     }
 
+    override fun onDestroy() {
+        super.onDestroy()
+        embeddingHelper.close()
+    }
+
     private fun scanPhoneImages() {
         Thread {
             val projection = arrayOf(MediaStore.Images.Media.DATA)
@@ -101,11 +109,15 @@ class FaceGalleryActivity : SimpleActivity() {
                             if (faces.isNotEmpty()) {
                                 Thread {
                                     runBlocking {
-                                        searchHelper.saveFace(
-                                            path,
-                                            "অজানা মানুষ",
-                                            "${faces.size} টি মুখ"
-                                        )
+                                        for (face in faces) {
+                                            val embedding = embeddingHelper.getEmbeddingFromFace(bitmap, face.boundingBox)
+                                            searchHelper.saveFace(
+                                                imagePath = path,
+                                                personName = "অজানা মানুষ",
+                                                faceInfo = "${faces.size} টি মুখ",
+                                                embedding = embedding
+                                            )
+                                        }
                                     }
                                 }.start()
                             }
