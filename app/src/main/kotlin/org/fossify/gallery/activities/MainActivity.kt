@@ -511,6 +511,7 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                 R.id.more_apps_from_us -> launchMoreAppsFromUsIntent()
                 R.id.settings -> launchSettings()
                 R.id.about -> launchAbout()
+                R.id.face_gallery -> startActivity(Intent(this, FaceGalleryActivity::class.java))
                 else -> return@setOnMenuItemClickListener false
             }
             return@setOnMenuItemClickListener true
