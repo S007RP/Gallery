@@ -510,7 +510,12 @@ class MainActivity : SimpleActivity(), DirectoryOperationsListener {
                 R.id.set_as_default_folder -> setAsDefaultFolder()
                 R.id.more_apps_from_us -> launchMoreAppsFromUsIntent()
                 R.id.settings -> launchSettings()
-                R.id.about -> launchAbout()
+                R.id.about -> android.app.AlertDialog.Builder(this)
+    R.id.about -> android.app.AlertDialog.Builder(this)
+    .setTitle("Face Gallery")
+    .setMessage("তৈরি করেছে: Hacker-Rubel\nমোবাইল: +8801950225050\n\nমুখ চেনা অফলাইন গ্যালারি অ্যাপ।")
+    .setPositiveButton("ঠিক আছে", null)
+    .show()
                 R.id.face_gallery -> startActivity(Intent(this, FaceGalleryActivity::class.java))
                 else -> return@setOnMenuItemClickListener false
             }
