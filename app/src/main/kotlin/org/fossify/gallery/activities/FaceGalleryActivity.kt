@@ -19,7 +19,7 @@ import org.fossify.gallery.databases.SavedFace
 import org.fossify.gallery.helpers.FaceDetectorHelper
 import org.fossify.gallery.helpers.FaceEmbeddingHelper
 import org.fossify.gallery.helpers.FaceSearchHelper
-
+import java.util.concurrent.CountDownLatch
 class FaceGalleryActivity : SimpleActivity() {
     private lateinit var searchHelper: FaceSearchHelper
     private lateinit var detectorHelper: FaceDetectorHelper
