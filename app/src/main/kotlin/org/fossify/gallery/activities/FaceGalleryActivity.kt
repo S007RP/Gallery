@@ -153,7 +153,8 @@ override fun onResume() {
         scanPhoneImages()
     }
 
-    private fun loadFaces(query: String) {
+    val results = runBlocking { searchHelper.searchByName(query) }
+    .filter { it.faceInfo != "NO_FACE" }
         Thread {
             val results = runBlocking { searchHelper.searchByName(query) }
             val groups = results
@@ -311,39 +312,30 @@ override fun onResume() {
                         val latch = CountDownLatch(1)
                         detectorHelper.detectFaces(bitmap) { faces ->
                             if (faces.isNotEmpty()) {
-                                runBlocking {
-                                    for (face in faces) {
-                                        val embedding = embeddingHelper.getEmbeddingFromFace(
-                                            bitmap,
-                                            face.boundingBox
-                                        )
-                                        searchHelper.saveFace(
-                                            imagePath = path,
-                                            personName = "অজানা মানুষ",
-                                            faceInfo = "${faces.size} টি মুখ",
-                                            embedding = embedding
-                                        )
-                                    }
-                                }
-                            }
-                            latch.countDown()
-                        }
-                        latch.await()
-                        bitmap.recycle()
-                        count++
-                        if (count % batchSize == 0) {
-                            mainHandler.post {
-                                Toast.makeText(
-                                    this@FaceGalleryActivity,
-                                    "স্ক্যান চলছে... $count টি নতুন ছবি দেখা হয়েছে",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                            Thread.sleep(500)
-                        }
-                    }
-                }
-            }
+    runBlocking {
+        for (face in faces) {
+            val embedding = embeddingHelper.getEmbeddingFromFace(
+                bitmap,
+                face.boundingBox
+            )
+            searchHelper.saveFace(
+                imagePath = path,
+                personName = "অজানা মানুষ",
+                faceInfo = "${faces.size} টি মুখ",
+                embedding = embedding
+            )
+        }
+    }
+} else {
+    runBlocking {
+        searchHelper.saveFace(
+            imagePath = path,
+            personName = "",
+            faceInfo = "NO_FACE",
+            embedding = null
+        )
+    }
+}
             mainHandler.post {
                 if (isScanning) {
                     Toast.makeText(
