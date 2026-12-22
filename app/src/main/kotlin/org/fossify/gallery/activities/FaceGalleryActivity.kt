@@ -38,13 +38,8 @@ class FaceGalleryActivity : SimpleActivity() {
     private var displayedGroups: List<List<SavedFace>> = emptyList()
     private val thumbnailCache = HashMap<String, Bitmap?>()
     private val mainHandler = Handler(Looper.getMainLooper())
-override fun onResume() {
-    super.onResume()
-    if (!isScanning && ::searchEditText.isInitialized) {
-        loadFaces(searchEditText.text.toString().trim())
-    }
-}
-   override fun onCreate(savedInstanceState: Bundle?) {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_face_gallery)
         title = "মুখ গ্যালারি"
@@ -84,7 +79,6 @@ override fun onResume() {
             true
         }
 
-        // স্ক্যান বোতামে চাপলে দুটো পছন্দের বাক্স আসবে
         scanButton.setOnClickListener {
             if (!isScanning) {
                 AlertDialog.Builder(this@FaceGalleryActivity)
@@ -113,6 +107,13 @@ override fun onResume() {
                 "স্ক্যান থামানো হলো",
                 Toast.LENGTH_SHORT
             ).show()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!isScanning && ::searchEditText.isInitialized) {
+            loadFaces(searchEditText.text.toString().trim())
         }
     }
 
@@ -153,16 +154,17 @@ override fun onResume() {
         scanPhoneImages()
     }
 
-    val results = runBlocking { searchHelper.searchByName(query) }
-    .filter { it.faceInfo != "NO_FACE" }
+    private fun loadFaces(query: String) {
         Thread {
             val results = runBlocking { searchHelper.searchByName(query) }
+                .filter { it.faceInfo != "NO_FACE" }
             val groups = results
                 .groupBy { if (it.personId > 0) it.personId else it.id.toInt() }
                 .values
                 .toList()
             displayedGroups = groups
             mainHandler.post {
+                if (isFinishing || isDestroyed) return@post
                 if (groups.isEmpty()) {
                     facesListView.adapter = null
                     Toast.makeText(
@@ -265,6 +267,7 @@ override fun onResume() {
                             searchHelper.renamePerson(pid, newName)
                         }
                         mainHandler.post {
+                            if (isFinishing || isDestroyed) return@post
                             Toast.makeText(
                                 this@FaceGalleryActivity,
                                 "নাম সেভ হয়েছে: $newName",
@@ -312,30 +315,48 @@ override fun onResume() {
                         val latch = CountDownLatch(1)
                         detectorHelper.detectFaces(bitmap) { faces ->
                             if (faces.isNotEmpty()) {
-    runBlocking {
-        for (face in faces) {
-            val embedding = embeddingHelper.getEmbeddingFromFace(
-                bitmap,
-                face.boundingBox
-            )
-            searchHelper.saveFace(
-                imagePath = path,
-                personName = "অজানা মানুষ",
-                faceInfo = "${faces.size} টি মুখ",
-                embedding = embedding
-            )
-        }
-    }
-} else {
-    runBlocking {
-        searchHelper.saveFace(
-            imagePath = path,
-            personName = "",
-            faceInfo = "NO_FACE",
-            embedding = null
-        )
-    }
-}
+                                runBlocking {
+                                    for (face in faces) {
+                                        val embedding = embeddingHelper.getEmbeddingFromFace(
+                                            bitmap,
+                                            face.boundingBox
+                                        )
+                                        searchHelper.saveFace(
+                                            imagePath = path,
+                                            personName = "অজানা মানুষ",
+                                            faceInfo = "${faces.size} টি মুখ",
+                                            embedding = embedding
+                                        )
+                                    }
+                                }
+                            } else {
+                                runBlocking {
+                                    searchHelper.saveFace(
+                                        imagePath = path,
+                                        personName = "",
+                                        faceInfo = "NO_FACE",
+                                        embedding = null
+                                    )
+                                }
+                            }
+                            latch.countDown()
+                        }
+                        latch.await()
+                        bitmap.recycle()
+                        count++
+                        if (count % batchSize == 0) {
+                            mainHandler.post {
+                                Toast.makeText(
+                                    this@FaceGalleryActivity,
+                                    "স্ক্যান চলছে... $count টি নতুন ছবি দেখা হয়েছে",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                            Thread.sleep(500)
+                        }
+                    }
+                }
+            }
             mainHandler.post {
                 if (isScanning) {
                     Toast.makeText(
