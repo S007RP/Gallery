@@ -79,16 +79,24 @@ class FaceGalleryActivity : SimpleActivity() {
             true
         }
 
+        // স্ক্যান বোতামে চাপলে দুটো পছন্দের বাক্স আসবে
         scanButton.setOnClickListener {
             if (!isScanning) {
-                isScanning = true
-                stopButton.visibility = View.VISIBLE
-                Toast.makeText(
-                    this@FaceGalleryActivity,
-                    "সব ছবি স্ক্যান শুরু হচ্ছে...",
-                    Toast.LENGTH_SHORT
-                ).show()
-                scanPhoneImages()
+                AlertDialog.Builder(this@FaceGalleryActivity)
+                    .setTitle("স্ক্যান করার নিয়ম")
+                    .setItems(
+                        arrayOf(
+                            "শুধু নতুন ছবি স্ক্যান করুন",
+                            "সব মুছে নতুন করে স্ক্যান করুন"
+                        )
+                    ) { _, which ->
+                        if (which == 0) {
+                            startScan()
+                        } else {
+                            confirmClearAndScan()
+                        }
+                    }
+                    .show()
             }
         }
 
@@ -101,6 +109,43 @@ class FaceGalleryActivity : SimpleActivity() {
                 Toast.LENGTH_SHORT
             ).show()
         }
+    }
+
+    private fun confirmClearAndScan() {
+        AlertDialog.Builder(this@FaceGalleryActivity)
+            .setTitle("নিশ্চিত করুন")
+            .setMessage("আগের সব সেভ করা মুখ মুছে নতুন করে স্ক্যান করা হবে। চালিয়ে যাবেন?")
+            .setPositiveButton("হ্যাঁ, মুছে স্ক্যান করুন") { _, _ ->
+                Thread {
+                    runBlocking {
+                        searchHelper.clearAllFaces()
+                    }
+                    mainHandler.post {
+                        thumbnailCache.clear()
+                        displayedGroups = emptyList()
+                        facesListView.adapter = null
+                        Toast.makeText(
+                            this@FaceGalleryActivity,
+                            "পুরোনো ডেটা মুছে ফেলা হয়েছে",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        startScan()
+                    }
+                }.start()
+            }
+            .setNegativeButton("বাতিল", null)
+            .show()
+    }
+
+    private fun startScan() {
+        isScanning = true
+        stopButton.visibility = View.VISIBLE
+        Toast.makeText(
+            this@FaceGalleryActivity,
+            "সব ছবি স্ক্যান শুরু হচ্ছে...",
+            Toast.LENGTH_SHORT
+        ).show()
+        scanPhoneImages()
     }
 
     private fun loadFaces(query: String) {
