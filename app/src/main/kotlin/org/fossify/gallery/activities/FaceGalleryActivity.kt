@@ -38,8 +38,13 @@ class FaceGalleryActivity : SimpleActivity() {
     private var displayedGroups: List<List<SavedFace>> = emptyList()
     private val thumbnailCache = HashMap<String, Bitmap?>()
     private val mainHandler = Handler(Looper.getMainLooper())
-
-    override fun onCreate(savedInstanceState: Bundle?) {
+override fun onResume() {
+    super.onResume()
+    if (!isScanning && ::searchEditText.isInitialized) {
+        loadFaces(searchEditText.text.toString().trim())
+    }
+}
+   override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_face_gallery)
         title = "মুখ গ্যালারি"
