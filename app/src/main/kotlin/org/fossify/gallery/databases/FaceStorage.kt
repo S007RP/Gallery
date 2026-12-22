@@ -47,6 +47,9 @@ interface SavedFaceDao {
 
     @Query("DELETE FROM faces_table")
     suspend fun clearAll()
+
+    @Query("DELETE FROM faces_table WHERE imagePath = :path")
+    suspend fun deleteByPath(path: String)
 }
 
 @Database(entities = [SavedFace::class], version = 2, exportSchema = false)
