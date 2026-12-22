@@ -2,16 +2,22 @@ package org.fossify.gallery.activities
 
 import android.app.AlertDialog
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.view.Gravity
 import android.view.View
-import android.widget.ArrayAdapter
+import android.view.ViewGroup
+import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.ListView
+import android.widget.TextView
 import android.widget.Toast
 import kotlinx.coroutines.runBlocking
 import org.fossify.gallery.R
@@ -20,6 +26,7 @@ import org.fossify.gallery.helpers.FaceDetectorHelper
 import org.fossify.gallery.helpers.FaceEmbeddingHelper
 import org.fossify.gallery.helpers.FaceSearchHelper
 import java.util.concurrent.CountDownLatch
+
 class FaceGalleryActivity : SimpleActivity() {
     private lateinit var searchHelper: FaceSearchHelper
     private lateinit var detectorHelper: FaceDetectorHelper
@@ -29,6 +36,8 @@ class FaceGalleryActivity : SimpleActivity() {
     private lateinit var facesListView: ListView
     private var isScanning = false
     private var displayedGroups: List<List<SavedFace>> = emptyList()
+    private val thumbnailCache = HashMap<String, Bitmap?>()
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,7 +54,6 @@ class FaceGalleryActivity : SimpleActivity() {
         stopButton = findViewById(R.id.stopButton)
         facesListView = findViewById(R.id.facesListView)
 
-        // বোতামের লেখা বদলে দেওয়া হলো যাতে বোঝা যায় সব ছবি স্ক্যান হবে
         scanButton.text = "সব ছবি স্ক্যান করুন"
 
         searchButton.setOnClickListener {
@@ -103,27 +111,85 @@ class FaceGalleryActivity : SimpleActivity() {
                 .values
                 .toList()
             displayedGroups = groups
-            val labels = groups.map { group ->
-                val first = group.first()
-                val name = first.personName.ifBlank { "অজানা মানুষ" }
-                val pid = if (first.personId > 0) first.personId else first.id.toInt()
-                "মানুষ #$pid | নাম: $name | ${group.size} টি ছবি"
-            }
-            Handler(Looper.getMainLooper()).post {
-                facesListView.adapter = ArrayAdapter(
-                    this@FaceGalleryActivity,
-                    android.R.layout.simple_list_item_1,
-                    labels
-                )
-                if (labels.isEmpty()) {
+            mainHandler.post {
+                if (groups.isEmpty()) {
+                    facesListView.adapter = null
                     Toast.makeText(
                         this@FaceGalleryActivity,
                         "কোনো মুখ পাওয়া যায়নি",
                         Toast.LENGTH_SHORT
                     ).show()
+                } else {
+                    facesListView.adapter = PersonGroupAdapter(groups)
                 }
             }
         }.start()
+    }
+
+    private inner class PersonGroupAdapter(
+        private val groups: List<List<SavedFace>>
+    ) : BaseAdapter() {
+        override fun getCount(): Int = groups.size
+        override fun getItem(position: Int): Any = groups[position]
+        override fun getItemId(position: Int): Long = position.toLong()
+
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+            val row = (convertView as? LinearLayout) ?: LinearLayout(this@FaceGalleryActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(16, 16, 16, 16)
+            }
+
+            val group = groups[position]
+            val first = group.first()
+            val pid = if (first.personId > 0) first.personId else first.id.toInt()
+            val name = first.personName.ifBlank { "অজানা মানুষ" }
+
+            val imageView: ImageView
+            val textView: TextView
+            if (row.childCount == 2) {
+                imageView = row.getChildAt(0) as ImageView
+                textView = row.getChildAt(1) as TextView
+            } else {
+                imageView = ImageView(this@FaceGalleryActivity).apply {
+                    layoutParams = LinearLayout.LayoutParams(150, 150)
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                }
+                textView = TextView(this@FaceGalleryActivity).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    textSize = 16f
+                    setPadding(24, 0, 0, 0)
+                }
+                row.addView(imageView)
+                row.addView(textView)
+            }
+
+            textView.text = "মানুষ #$pid\nনাম: $name | ${group.size} টি ছবি"
+
+            val path = first.imagePath
+            imageView.tag = path
+            val cached = thumbnailCache[path]
+            if (cached != null) {
+                imageView.setImageBitmap(cached)
+            } else {
+                imageView.setImageResource(android.R.drawable.ic_menu_gallery)
+                Thread {
+                    val options = BitmapFactory.Options().apply {
+                        inSampleSize = 8
+                    }
+                    val bitmap = BitmapFactory.decodeFile(path, options)
+                    mainHandler.post {
+                        if (isFinishing || isDestroyed) return@post
+                        thumbnailCache[path] = bitmap
+                        if (imageView.tag == path && bitmap != null) {
+                            imageView.setImageBitmap(bitmap)
+                        }
+                    }
+                }.start()
+            }
+
+            return row
+        }
     }
 
     private fun showRenameDialog(group: List<SavedFace>) {
@@ -147,7 +213,7 @@ class FaceGalleryActivity : SimpleActivity() {
                         runBlocking {
                             searchHelper.renamePerson(pid, newName)
                         }
-                        Handler(Looper.getMainLooper()).post {
+                        mainHandler.post {
                             Toast.makeText(
                                 this@FaceGalleryActivity,
                                 "নাম সেভ হয়েছে: $newName",
@@ -185,7 +251,6 @@ class FaceGalleryActivity : SimpleActivity() {
                 while (it.moveToNext() && isScanning) {
                     val path = it.getString(columnIndex)
 
-                    // আগে স্ক্যান করা ছবি বাদ দেওয়া হচ্ছে
                     if (runBlocking { searchHelper.isImageScanned(path) }) continue
 
                     val options = BitmapFactory.Options().apply {
@@ -193,29 +258,31 @@ class FaceGalleryActivity : SimpleActivity() {
                     }
                     val bitmap = BitmapFactory.decodeFile(path, options)
                     if (bitmap != null) {
+                        val latch = CountDownLatch(1)
                         detectorHelper.detectFaces(bitmap) { faces ->
                             if (faces.isNotEmpty()) {
-                                Thread {
-                                    runBlocking {
-                                        for (face in faces) {
-                                            val embedding = embeddingHelper.getEmbeddingFromFace(
-                                                bitmap,
-                                                face.boundingBox
-                                            )
-                                            searchHelper.saveFace(
-                                                imagePath = path,
-                                                personName = "অজানা মানুষ",
-                                                faceInfo = "${faces.size} টি মুখ",
-                                                embedding = embedding
-                                            )
-                                        }
+                                runBlocking {
+                                    for (face in faces) {
+                                        val embedding = embeddingHelper.getEmbeddingFromFace(
+                                            bitmap,
+                                            face.boundingBox
+                                        )
+                                        searchHelper.saveFace(
+                                            imagePath = path,
+                                            personName = "অজানা মানুষ",
+                                            faceInfo = "${faces.size} টি মুখ",
+                                            embedding = embedding
+                                        )
                                     }
-                                }.start()
+                                }
                             }
+                            latch.countDown()
                         }
+                        latch.await()
+                        bitmap.recycle()
                         count++
                         if (count % batchSize == 0) {
-                            Handler(Looper.getMainLooper()).post {
+                            mainHandler.post {
                                 Toast.makeText(
                                     this@FaceGalleryActivity,
                                     "স্ক্যান চলছে... $count টি নতুন ছবি দেখা হয়েছে",
@@ -227,7 +294,7 @@ class FaceGalleryActivity : SimpleActivity() {
                     }
                 }
             }
-            Handler(Looper.getMainLooper()).post {
+            mainHandler.post {
                 if (isScanning) {
                     Toast.makeText(
                         this@FaceGalleryActivity,
@@ -237,7 +304,6 @@ class FaceGalleryActivity : SimpleActivity() {
                 }
                 isScanning = false
                 stopButton.visibility = View.GONE
-                // স্ক্যান শেষ হলে নিজে থেকেই তালিকা লোড হবে
                 loadFaces(searchEditText.text.toString().trim())
             }
         }.start()
