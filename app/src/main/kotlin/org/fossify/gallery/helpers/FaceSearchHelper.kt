@@ -8,6 +8,14 @@ class FaceSearchHelper(context: Context) {
     private val dao = FaceDatabase.getInstance(context).savedFaceDao()
     private val embeddingHelper = FaceEmbeddingHelper(context)
 
+    suspend fun isImageScanned(path: String): Boolean {
+        return dao.countByPath(path) > 0
+    }
+
+    suspend fun clearAllFaces() {
+        dao.clearAll()
+    }
+
     suspend fun saveFace(
         imagePath: String,
         personName: String = "অজানা মানুষ",
@@ -38,7 +46,6 @@ class FaceSearchHelper(context: Context) {
             }
 
             if (bestFace != null && bestScore >= 0.70f) {
-                // একই মানুষ পাওয়া গেছে
                 finalPersonId = if (bestFace.personId > 0) {
                     bestFace.personId
                 } else {
@@ -50,7 +57,6 @@ class FaceSearchHelper(context: Context) {
                     }
                 }
             } else {
-                // নতুন মানুষ
                 finalPersonId = dao.getMaxPersonId() + 1
             }
         }
@@ -65,9 +71,7 @@ class FaceSearchHelper(context: Context) {
         val newId = dao.insertFace(newFace)
         return newFace.copy(id = newId)
     }
-suspend fun isImageScanned(path: String): Boolean {
-    return dao.countByPath(path) > 0
-}
+
     suspend fun searchByName(name: String): List<SavedFace> {
         return dao.searchByName(name)
     }
