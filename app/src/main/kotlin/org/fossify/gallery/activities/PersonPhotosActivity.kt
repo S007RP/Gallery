@@ -22,6 +22,7 @@ class PersonPhotosActivity : SimpleActivity() {
 
     private val bitmapCache = HashMap<String, Bitmap?>()
     private var displayedPhotos: List<SavedFace> = emptyList()
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,7 +51,7 @@ class PersonPhotosActivity : SimpleActivity() {
                 pid == personId
             }
 
-            Handler(Looper.getMainLooper()).post {
+            mainHandler.post {
                 if (filtered.isEmpty()) {
                     nameText.text = "$personName — কোনো ছবি পাওয়া যায়নি"
                 } else {
@@ -63,27 +64,32 @@ class PersonPhotosActivity : SimpleActivity() {
     }
 
     private fun showFullPhoto(path: String) {
-        // বড় করে দেখার জন্য ছবি মাঝারি সাইজে (inSampleSize = 2) নেওয়া হচ্ছে যেন ফোন হ্যাং না করে
-        val options = BitmapFactory.Options().apply {
-            inSampleSize = 2
-        }
-        val bitmap = BitmapFactory.decodeFile(path, options)
-        if (bitmap == null) {
-            Toast.makeText(this, "ছবি খোলা যায়নি", Toast.LENGTH_SHORT).show()
-            return
-        }
+        // বড় ছবি পেছনের থ্রেডে ছোট (inSampleSize = 2) করে লোড হবে যেন পর্দা আটকে না যায়
+        Thread {
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = 2
+            }
+            val bitmap = BitmapFactory.decodeFile(path, options)
+            mainHandler.post {
+                if (isFinishing || isDestroyed) return@post
+                if (bitmap == null) {
+                    Toast.makeText(this, "ছবি খোলা যায়নি", Toast.LENGTH_SHORT).show()
+                    return@post
+                }
 
-        val imageView = ImageView(this).apply {
-            setImageBitmap(bitmap)
-            adjustViewBounds = true
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setPadding(16, 16, 16, 16)
-        }
+                val imageView = ImageView(this).apply {
+                    setImageBitmap(bitmap)
+                    adjustViewBounds = true
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setPadding(16, 16, 16, 16)
+                }
 
-        AlertDialog.Builder(this)
-            .setView(imageView)
-            .setPositiveButton("বন্ধ করুন", null)
-            .show()
+                AlertDialog.Builder(this)
+                    .setView(imageView)
+                    .setPositiveButton("বন্ধ করুন", null)
+                    .show()
+            }
+        }.start()
     }
 
     private inner class PhotoGridAdapter(private val photos: List<SavedFace>) : BaseAdapter() {
@@ -99,20 +105,28 @@ class PersonPhotosActivity : SimpleActivity() {
             }
 
             val path = photos[position].imagePath
+            imageView.tag = path
+
             val cached = bitmapCache[path]
             if (cached != null) {
                 imageView.setImageBitmap(cached)
             } else {
-                val options = BitmapFactory.Options().apply {
-                    inSampleSize = 8
-                }
-                val bitmap = BitmapFactory.decodeFile(path, options)
-                bitmapCache[path] = bitmap
-                if (bitmap != null) {
-                    imageView.setImageBitmap(bitmap)
-                } else {
-                    imageView.setImageResource(android.R.drawable.ic_menu_gallery)
-                }
+                imageView.setImageResource(android.R.drawable.ic_menu_gallery)
+                // ছবি ছোট করে পেছনের থ্রেডে লোড হবে
+                Thread {
+                    val options = BitmapFactory.Options().apply {
+                        inSampleSize = 8
+                    }
+                    val bitmap = BitmapFactory.decodeFile(path, options)
+                    mainHandler.post {
+                        if (isFinishing || isDestroyed) return@post
+                        bitmapCache[path] = bitmap
+                        // স্ক্রল হয়ে অন্য ছবি হয়ে গেলে ভুল ছবি বসানো এড়াতে ট্যাগ মিলিয়ে দেখা
+                        if (imageView.tag == path && bitmap != null) {
+                            imageView.setImageBitmap(bitmap)
+                        }
+                    }
+                }.start()
             }
             return imageView
         }
