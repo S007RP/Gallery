@@ -2,11 +2,18 @@ package org.fossify.gallery.helpers
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Paint
 import android.graphics.Rect
+import com.google.mlkit.vision.face.Face
+import com.google.mlkit.vision.face.FaceLandmark
 import org.tensorflow.lite.Interpreter
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.atan2
+import kotlin.math.hypot
 import kotlin.math.sqrt
 
 class FaceEmbeddingHelper(private val context: Context) {
@@ -29,18 +36,83 @@ class FaceEmbeddingHelper(private val context: Context) {
         return interpreter
     }
 
+    fun getEmbeddingFromFace(fullBitmap: Bitmap, face: Face): FloatArray? {
+        val aligned = alignFace(fullBitmap, face) ?: return null
+        return runModel(aligned)
+    }
+
     fun getEmbeddingFromFace(fullBitmap: Bitmap, faceBox: Rect): FloatArray? {
-        val interp = getInterpreter() ?: return null
-        val left = faceBox.left.coerceAtLeast(0)
-        val top = faceBox.top.coerceAtLeast(0)
-        val right = faceBox.right.coerceAtMost(fullBitmap.width)
-        val bottom = faceBox.bottom.coerceAtMost(fullBitmap.height)
+        val aligned = fallbackSquareCrop(fullBitmap, faceBox) ?: return null
+        return runModel(aligned)
+    }
+
+    private fun alignFace(fullBitmap: Bitmap, face: Face): Bitmap? {
+        val leftEyePos = face.getLandmark(FaceLandmark.LEFT_EYE)?.position
+        val rightEyePos = face.getLandmark(FaceLandmark.RIGHT_EYE)?.position
+
+        if (leftEyePos != null && rightEyePos != null) {
+            val eye1 = if (leftEyePos.x <= rightEyePos.x) leftEyePos else rightEyePos
+            val eye2 = if (leftEyePos.x <= rightEyePos.x) rightEyePos else leftEyePos
+
+            val dx = eye2.x - eye1.x
+            val dy = eye2.y - eye1.y
+            val dist = hypot(dx.toDouble(), dy.toDouble()).toFloat()
+
+            if (dist > 10f) {
+                val midX = (eye1.x + eye2.x) / 2f
+                val midY = (eye1.y + eye2.y) / 2f
+                val angleDeg = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
+
+                val targetDist = 35.2372f
+                val scale = targetDist / dist
+
+                val matrix = Matrix()
+                matrix.postTranslate(-midX, -midY)
+                matrix.postRotate(-angleDeg)
+                matrix.postScale(scale, scale)
+                matrix.postTranslate(55.9132f, 51.6963f)
+
+                val output = Bitmap.createBitmap(112, 112, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(output)
+                canvas.drawColor(Color.BLACK)
+                val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+                canvas.drawBitmap(fullBitmap, matrix, paint)
+                return output
+            }
+        }
+
+        return fallbackSquareCrop(fullBitmap, face.boundingBox)
+    }
+
+    private fun fallbackSquareCrop(fullBitmap: Bitmap, box: Rect): Bitmap? {
+        val left = box.left.coerceAtLeast(0)
+        val top = box.top.coerceAtLeast(0)
+        val right = box.right.coerceAtMost(fullBitmap.width)
+        val bottom = box.bottom.coerceAtMost(fullBitmap.height)
         val width = right - left
         val height = bottom - top
         if (width <= 0 || height <= 0) return null
 
-        val cropped = Bitmap.createBitmap(fullBitmap, left, top, width, height)
-        val scaled = Bitmap.createScaledBitmap(cropped, 112, 112, true)
+        val cx = (left + right) / 2f
+        val cy = (top + bottom) / 2f
+        val side = maxOf(width, height).toFloat() * 1.35f
+        val cropLeft = cx - side / 2f
+        val cropTop = cy - side / 2f
+
+        val matrix = Matrix()
+        matrix.postTranslate(-cropLeft, -cropTop)
+        matrix.postScale(112f / side, 112f / side)
+
+        val output = Bitmap.createBitmap(112, 112, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(output)
+        canvas.drawColor(Color.BLACK)
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+        canvas.drawBitmap(fullBitmap, matrix, paint)
+        return output
+    }
+
+    private fun runModel(scaled: Bitmap): FloatArray? {
+        val interp = getInterpreter() ?: return null
 
         val inputBuffer = ByteBuffer.allocateDirect(112 * 112 * 3 * 4)
             .order(ByteOrder.nativeOrder())
