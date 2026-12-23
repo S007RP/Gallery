@@ -3,22 +3,32 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="8dp">
+    android:background="?android:attr/colorBackground">
 
     <TextView
         android:id="@+id/personNameText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="16dp"
+        android:paddingBottom="12dp"
         android:textSize="20sp"
-        android:padding="8dp"
+        android:textStyle="bold"
+        android:singleLine="true"
+        android:ellipsize="end"
         android:text="মানুষের ছবি" />
 
     <GridView
         android:id="@+id/photosGridView"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:numColumns="3"
         android:horizontalSpacing="4dp"
         android:verticalSpacing="4dp"
-        android:stretchMode="columnWidth" />
+        android:stretchMode="columnWidth"
+        android:padding="4dp"
+        android:clipToPadding="false"
+        android:scrollbars="none" />
 </LinearLayout>
