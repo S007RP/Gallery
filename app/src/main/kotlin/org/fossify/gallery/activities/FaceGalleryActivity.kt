@@ -211,16 +211,15 @@ class FaceGalleryActivity : SimpleActivity() {
                 }
                 textView = TextView(this@FaceGalleryActivity).apply {
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                    textSize = 16f
-                    setPadding(24, 0, 0, 0)
+                    textSize = 17f
+                    setPadding(32, 0, 0, 0)
                 }
                 row.addView(imageView)
                 row.addView(textView)
             }
 
-            // অ্যাপের থিম অনুযায়ী গাঢ় লেখার রঙ সেট করা হলো
             textView.setTextColor(getProperTextColor())
-            textView.text = "মানুষ #$pid\nনাম: $name | ${group.size} টি ছবি"
+            textView.text = "মানুষ #$pid • ${group.size} টি ছবি\n$name"
 
             val path = first.imagePath
             imageView.tag = path
@@ -290,6 +289,19 @@ class FaceGalleryActivity : SimpleActivity() {
         embeddingHelper.close()
     }
 
+    private fun decodeSampledBitmap(path: String): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, bounds)
+        val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
+        val sampleSize = when {
+            maxDim > 2000 -> 4
+            maxDim > 1000 -> 2
+            else -> 1
+        }
+        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        return BitmapFactory.decodeFile(path, options)
+    }
+
     private fun scanPhoneImages() {
         Thread {
             val projection = arrayOf(MediaStore.Images.Media.DATA)
@@ -310,10 +322,7 @@ class FaceGalleryActivity : SimpleActivity() {
 
                     if (runBlocking { searchHelper.isImageScanned(path) }) continue
 
-                    val options = BitmapFactory.Options().apply {
-                        inSampleSize = 4
-                    }
-                    val bitmap = BitmapFactory.decodeFile(path, options)
+                    val bitmap = decodeSampledBitmap(path)
                     if (bitmap != null) {
                         val latch = CountDownLatch(1)
                         detectorHelper.detectFaces(bitmap) { faces ->
@@ -322,7 +331,7 @@ class FaceGalleryActivity : SimpleActivity() {
                                     for (face in faces) {
                                         val embedding = embeddingHelper.getEmbeddingFromFace(
                                             bitmap,
-                                            face.boundingBox
+                                            face
                                         )
                                         searchHelper.saveFace(
                                             imagePath = path,
