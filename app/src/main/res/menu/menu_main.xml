@@ -85,6 +85,7 @@
         app:showAsAction="ifRoom" />
     <item
     android:id="@+id/face_gallery"
+    android:icon="@drawable/ic_face_gallery"
     android:title="মুখ গ্যালারি"
     app:showAsAction="never" />
 </menu>
