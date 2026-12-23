@@ -41,6 +41,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginEnd="6dp"
+            android:backgroundTint="?attr/colorPrimary"
             android:text="নাম দিয়ে খুঁজুন"
             android:textAllCaps="false"
             android:textSize="15sp" />
@@ -51,6 +52,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginStart="6dp"
+            android:backgroundTint="?attr/colorAccent"
             android:text="সব ছবি স্ক্যান করুন"
             android:textAllCaps="false"
             android:textSize="15sp" />
